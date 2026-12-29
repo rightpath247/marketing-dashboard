@@ -35,42 +35,44 @@ export async function createCampaignAction(input: CreateCampaignInput): Promise<
 
   const {
     data: { user },
-    error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError || !user) {
-    return {
-      ok: false,
-      error: "Sign in to your Supabase account before creating a campaign.",
-    };
-  }
-
   const values = parsed.data;
+  const payload = {
+    ...(user ? { user_id: user.id } : {}),
+    campaign_code: values.campaignCode,
+    name: values.name,
+    channel: values.channel,
+    objective: values.objective,
+    status: values.status,
+    budget: values.budget,
+    spend: values.spend,
+    impressions: values.impressions,
+    clicks: values.clicks,
+    conversions: values.conversions,
+    roas: values.roas,
+    start_date: values.startDate,
+  };
+
   const { data, error } = await supabase
     .from("marketing_campaigns")
-    .insert({
-      user_id: user.id,
-      campaign_code: values.campaignCode,
-      name: values.name,
-      channel: values.channel,
-      objective: values.objective,
-      status: values.status,
-      budget: values.budget,
-      spend: values.spend,
-      impressions: values.impressions,
-      clicks: values.clicks,
-      conversions: values.conversions,
-      roas: values.roas,
-      start_date: values.startDate,
-    })
-    .select("id, campaign_code, name, channel, objective, status, budget, spend, impressions, clicks, conversions, roas, start_date")
+    .insert(payload)
+    .select(
+      "id, campaign_code, name, channel, objective, status, budget, spend, impressions, clicks, conversions, roas, start_date",
+    )
     .single();
 
   if (error) {
     if (error.code === "23505") {
       return {
         ok: false,
-        error: `Campaign code "${values.campaignCode}" already exists for your account.`,
+        error: `Campaign code "${values.campaignCode}" already exists.`,
+      };
+    }
+    if (error.code === "42501") {
+      return {
+        ok: false,
+        error: "Supabase RLS blocked this insert. Update your marketing_campaigns policies to allow public access.",
       };
     }
     return {

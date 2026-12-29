@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 
+import { AlertCircle, Database } from "lucide-react";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { CampaignPerformance } from "./_components/campaign-performance";
@@ -8,7 +11,6 @@ import { type CampaignRow, dbCampaignRowSchema, mapDbCampaignToRow } from "./_co
 import { ChannelAttribution } from "./_components/channel-attribution";
 import { FunnelBudgetCard } from "./_components/funnel-budget-card";
 import { MarketingKpiCards } from "./_components/marketing-kpi-cards";
-import { SupabaseAuthPanel } from "./_components/supabase-auth-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,6 @@ export const metadata: Metadata = {
 interface DashboardDataResult {
   campaigns: CampaignRow[];
   isConfigured: boolean;
-  userEmail: string | null;
   fetchError: string | null;
 }
 
@@ -34,35 +35,21 @@ async function fetchMarketingDashboardData(): Promise<DashboardDataResult> {
     return {
       campaigns: [],
       isConfigured: false,
-      userEmail: null,
-      fetchError: null,
-    };
-  }
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      campaigns: [],
-      isConfigured: true,
-      userEmail: null,
       fetchError: null,
     };
   }
 
   const { data, error } = await supabase
     .from("marketing_campaigns")
-    .select("id, campaign_code, name, channel, objective, status, budget, spend, impressions, clicks, conversions, roas, start_date")
+    .select(
+      "id, campaign_code, name, channel, objective, status, budget, spend, impressions, clicks, conversions, roas, start_date",
+    )
     .order("start_date", { ascending: false });
 
   if (error) {
     return {
       campaigns: [],
       isConfigured: true,
-      userEmail: user.email ?? "Signed-in user",
       fetchError: error.message,
     };
   }
@@ -72,7 +59,6 @@ async function fetchMarketingDashboardData(): Promise<DashboardDataResult> {
     return {
       campaigns: [],
       isConfigured: true,
-      userEmail: user.email ?? "Signed-in user",
       fetchError: "Database rows did not match the expected marketing_campaigns schema.",
     };
   }
@@ -80,14 +66,12 @@ async function fetchMarketingDashboardData(): Promise<DashboardDataResult> {
   return {
     campaigns: parsed.data.map(mapDbCampaignToRow),
     isConfigured: true,
-    userEmail: user.email ?? "Signed-in user",
     fetchError: null,
   };
 }
 
 export default async function Page() {
-  const { campaigns, isConfigured, userEmail, fetchError } = await fetchMarketingDashboardData();
-  const canCreate = isConfigured && userEmail !== null;
+  const { campaigns, isConfigured, fetchError } = await fetchMarketingDashboardData();
 
   return (
     <div className="@container/main flex flex-col gap-4 md:gap-6">
@@ -98,7 +82,24 @@ export default async function Page() {
         </p>
       </div>
 
-      <SupabaseAuthPanel isConfigured={isConfigured} userEmail={userEmail} fetchError={fetchError} />
+      {!isConfigured ? (
+        <Alert>
+          <Database className="size-4" />
+          <AlertTitle>Supabase environment variables missing</AlertTitle>
+          <AlertDescription>
+            Add <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to your environment
+            settings to load live data from <code>public.marketing_campaigns</code>.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {fetchError ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertTitle>Unable to load campaigns from Supabase</AlertTitle>
+          <AlertDescription>{fetchError}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <MarketingKpiCards campaigns={campaigns} />
       <CampaignPerformance campaigns={campaigns} />
@@ -112,7 +113,7 @@ export default async function Page() {
         </div>
       </div>
 
-      <CampaignsOverview campaigns={campaigns} canCreate={canCreate} />
+      <CampaignsOverview campaigns={campaigns} canCreate={isConfigured} />
     </div>
   );
 }

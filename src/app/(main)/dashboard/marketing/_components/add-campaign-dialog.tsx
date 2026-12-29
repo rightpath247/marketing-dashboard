@@ -93,7 +93,7 @@ export function AddCampaignDialog({ disabled = false, nextSuggestedCode }: AddCa
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" disabled={disabled} title={disabled ? "Sign in to Supabase to add campaigns" : undefined}>
+        <Button size="sm" disabled={disabled} title={disabled ? "Configure Supabase to add campaigns" : undefined}>
           <Plus className="size-3.5" />
           Add New
         </Button>
